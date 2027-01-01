@@ -1,0 +1,66 @@
+name: CampusSync CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  flutter:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Get dependencies
+        working-directory: mobile
+        run: flutter pub get
+      - name: Analyze
+        working-directory: mobile
+        run: flutter analyze
+      - name: Test
+        working-directory: mobile
+        run: flutter test
+
+  api:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore server/CampusSync.Api.csproj
+      - name: Build
+        run: dotnet build server/CampusSync.Api.csproj --no-restore
+      - name: Test
+        run: dotnet test tests/CampusSync.Api.Tests/CampusSync.Api.Tests.csproj
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: campussync
+          POSTGRES_PASSWORD: campussync
+          POSTGRES_DB: campussync_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campussync -d campussync_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema.sql
+        env:
+          DATABASE_URL: postgresql://campussync:campussync@localhost:5432/campussync_test
+      - name: Run complaint authorization regressions
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/tests/complaint_authorization_regression.sql
+        env:
+          DATABASE_URL: postgresql://campussync:campussync@localhost:5432/campussync_test

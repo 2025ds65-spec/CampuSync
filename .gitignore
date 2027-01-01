@@ -1,0 +1,57 @@
+# .NET build output
+server/bin/
+server/obj/
+**/bin/
+**/obj/
+**/TestResults/
+*.user
+*.suo
+*.log
+.vs/
+.agents/skills/
+
+# Local-only credentials and environment configuration
+.env
+.env.*
+!.env.example
+secrets.json
+*.local.py
+**/appsettings.*.local.json
+**/appsettings.Local.json
+*.pfx
+*.p12
+*.key
+*.pem
+*.jks
+*.keystore
+mobile/android/key.properties
+
+# Flutter and Dart generated files
+mobile/.dart_tool/
+**/__pycache__/
+*.py[cod]
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/coverage/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/**/GeneratedPluginRegistrant.java
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/flutter_export_environment.sh
+mobile/ios/Flutter/ephemeral/
+mobile/ios/Pods/
+mobile/macos/Flutter/Generated.xcconfig
+mobile/macos/Flutter/ephemeral/
+mobile/windows/flutter/ephemeral/
+mobile/windows/flutter/generated_plugin_registrant.cc
+mobile/windows/flutter/generated_plugin_registrant.h
+mobile/windows/flutter/generated_plugins.cmake
+mobile/linux/flutter/ephemeral/
+
+# Local editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
