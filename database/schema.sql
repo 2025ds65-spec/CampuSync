@@ -1694,6 +1694,32 @@ INSERT INTO complaint_categories (name) VALUES
     ('Other')
 ON CONFLICT (name) DO NOTHING;
 
+-- Isolated training/demo examples. Only the explicit development seed script
+-- populates this table; synthetic examples never enter posts or the live feed.
+CREATE TABLE IF NOT EXISTS ml_training_examples (
+    id UUID PRIMARY KEY,
+    dataset_version TEXT NOT NULL,
+    source_example_id TEXT NOT NULL,
+    split TEXT NOT NULL CHECK (split IN ('train', 'val', 'test')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN (
+        'Academics', 'Administration', 'Campus Facilities', 'Examinations',
+        'Fees & Finance', 'Food & Dining', 'Health & Wellbeing',
+        'Hostel & Accommodation', 'IT & Wi-Fi', 'Library', 'Other',
+        'Safety & Security', 'Transport & Parking'
+    )),
+    provenance TEXT NOT NULL CHECK (provenance = 'synthetic'),
+    is_synthetic BOOLEAN NOT NULL DEFAULT TRUE CHECK (is_synthetic),
+    is_sensitive BOOLEAN NOT NULL DEFAULT FALSE CHECK (NOT is_sensitive),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (dataset_version, source_example_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_ml_training_examples_dataset_split_category
+    ON ml_training_examples (dataset_version, split, category);
+
 CREATE TABLE IF NOT EXISTS society_categories (
     name TEXT PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

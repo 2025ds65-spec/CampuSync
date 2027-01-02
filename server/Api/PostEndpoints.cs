@@ -2199,10 +2199,7 @@ internal static class PostEndpoints
                  LIMIT 200
                 """,
                 connection);
-            command.Parameters.AddWithValue("role", user.Role);
-            command.Parameters.AddWithValue("authority", user.Id);
-            command.Parameters.AddWithValue("queue", queueType);
-            command.Parameters.AddWithValue("status", (object?)NormalizeFilter(status) ?? DBNull.Value);
+            BindAuthorityComplaintsParameters(command, user.Id, user.Role, queueType, status);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             var complaints = new List<object>();
             while (await reader.ReadAsync(cancellationToken))
@@ -2951,6 +2948,20 @@ internal static class PostEndpoints
         value += new string('=', (4 - value.Length % 4) % 4);
         return JsonSerializer.Deserialize<FeedCursor>(Convert.FromBase64String(value))
             ?? throw new InvalidDataException("Cursor payload is empty.");
+    }
+
+    internal static void BindAuthorityComplaintsParameters(
+        NpgsqlCommand command,
+        Guid authorityId,
+        string role,
+        string queueType,
+        string? status)
+    {
+        command.Parameters.AddWithValue("role", role);
+        command.Parameters.AddWithValue("authority", authorityId);
+        command.Parameters.AddWithValue("queue", queueType);
+        command.Parameters.Add("status", NpgsqlDbType.Text).Value =
+            (object?)NormalizeFilter(status) ?? DBNull.Value;
     }
 
     private static string? NormalizeFilter(string? value) =>

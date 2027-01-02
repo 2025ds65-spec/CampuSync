@@ -1068,7 +1068,8 @@ class PostCard extends StatelessWidget {
                 if (post['hotScore'] is num)
                   _Tag(
                     'Hot score ${(post['hotScore'] as num).toStringAsFixed(1)}'
-                    ' · ${post['affectedUsers'] ?? 1} affected',
+                    ' · ${post['affectedUsers'] ?? 1} affected'
+                    '${post['categoryTrendWeeklyChange'] is num ? ' · ${((post['categoryTrendWeeklyChange'] as num) > 0 ? '+' : '')}${(post['categoryTrendWeeklyChange'] as num).toStringAsFixed(1)}/wk' : ''}',
                     color: const Color(0xFFFFF1D9),
                   ),
                 if (groupId != null)
@@ -1940,7 +1941,10 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                   ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  initialValue: _category,
+                  key: ValueKey(_category),
+                  initialValue: _categories.contains(_category)
+                      ? _category
+                      : null,
                   decoration: const InputDecoration(
                     labelText: 'Complaint category',
                     border: OutlineInputBorder(),
@@ -1971,53 +1975,24 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                   ),
                 if (_recommendation != null) ...[
                   const SizedBox(height: 8),
-                  Card(
-                    color: const Color(0xFFF1F6F0),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Suggested category: ${_recommendation!['category']}'
-                            ' · priority: ${_capitalize(_recommendation!['priority'] as String)}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${_recommendation!['categoryReason']} '
-                            '${_recommendation!['priorityReason']}',
-                            style: const TextStyle(fontSize: 12, color: _muted),
-                          ),
-                          for (final similar
-                              in (_recommendation!['similarComplaints']
-                                      as List<dynamic>? ??
-                                  const []))
-                            Padding(
-                              padding: const EdgeInsets.only(top: 5),
-                              child: Text(
-                                'Similar report (${(similar['similarity'] as num).toStringAsFixed(2)}): '
-                                '${similar['title']}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () => setState(() {
-                                _category =
-                                    _recommendation!['category'] as String;
-                                _priority =
-                                    _recommendation!['priority'] as String;
-                              }),
-                              child: const Text('Use suggestions'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  ComplaintRecommendationCard(
+                    recommendation: _recommendation!,
+                    onUseSuggestions: () => setState(() {
+                      final suggestedCategory =
+                          _recommendation!['category'] as String?;
+                      if (suggestedCategory != null &&
+                          _categories.contains(suggestedCategory)) {
+                        _category = suggestedCategory;
+                      }
+                      final suggestedPriority =
+                          _recommendation!['priority'] as String?;
+                      if (suggestedPriority != null &&
+                          (suggestedPriority == 'low' ||
+                              suggestedPriority == 'medium' ||
+                              suggestedPriority == 'high')) {
+                        _priority = suggestedPriority;
+                      }
+                    }),
                   ),
                 ],
                 if (_guidanceError != null)
@@ -2500,6 +2475,93 @@ class _Action extends StatelessWidget {
       ),
     ),
   );
+}
+
+class ComplaintRecommendationCard extends StatelessWidget {
+  const ComplaintRecommendationCard({
+    required this.recommendation,
+    required this.onUseSuggestions,
+    super.key,
+  });
+
+  final Map<String, dynamic> recommendation;
+  final VoidCallback onUseSuggestions;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = recommendation['category']?.toString() ?? 'Other';
+    final confidence =
+        ((recommendation['categoryConfidence'] as num?) ?? 0) * 100;
+    final priority = recommendation['priority']?.toString() ?? 'medium';
+    final priorityLabel = _capitalize(priority);
+    final source = recommendation['categorySource']?.toString();
+    final modelVersion = recommendation['categoryModelVersion']?.toString();
+    final sourceLabel = source == 'tfidf-logistic-regression'
+        ? 'Source: ML suggestion${modelVersion == null ? '' : ' ($modelVersion)'}'
+        : 'Source: Keyword fallback';
+    final evidence =
+        (recommendation['categoryEvidence'] as List<dynamic>?) ?? const [];
+    final similarList =
+        (recommendation['similarComplaints'] as List<dynamic>?) ?? const [];
+
+    return Card(
+      color: const Color(0xFFF1F6F0),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Suggested category: $category'
+              ' · ${confidence.round()}% confidence'
+              ' · priority: $priorityLabel',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              sourceLabel,
+              style: const TextStyle(fontSize: 11, color: _muted),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${recommendation['categoryReason'] ?? ''} '
+              '${recommendation['priorityReason'] ?? ''}'
+                  .trim(),
+              style: const TextStyle(fontSize: 12, color: _muted),
+            ),
+            if (evidence.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Model clues: ${evidence.join(', ')}',
+                  style: const TextStyle(fontSize: 12, color: _muted),
+                ),
+              ),
+            for (final similar in similarList)
+              if (similar is Map)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    'Possible related report (${((similar['similarity'] as num?) ?? 0).toStringAsFixed(2)}): '
+                    '${similar['title'] ?? ''}'
+                    '${((similar['matchedTerms'] as List<dynamic>?)?.isNotEmpty == true) ? ' [matched: ${(similar['matchedTerms'] as List<dynamic>).join(', ')}]' : ''}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onUseSuggestions,
+                child: const Text('Use suggestions'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String _capitalize(String value) =>

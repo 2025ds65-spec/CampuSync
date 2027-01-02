@@ -1131,63 +1131,68 @@ class _UserNotificationsPageState extends State<UserNotificationsPage> {
         hasMore || _loadingMore || (_error != null && notifications.isNotEmpty);
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.builder(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount:
-            1 +
-            (notifications.isEmpty ? 1 : notifications.length) +
-            (showFooter ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index == 0) {
+      child: Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: ListView.builder(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          itemCount:
+              1 +
+              (notifications.isEmpty ? 1 : notifications.length) +
+              (showFooter ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return ListTile(
+                title: Text(
+                  '${_data?['unreadCount'] ?? 0} unread notifications',
+                ),
+              );
+            }
+            if (notifications.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('No notifications yet.')),
+              );
+            }
+            if (index > notifications.length) {
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: _loadingMore
+                      ? const CircularProgressIndicator()
+                      : Text(_error ?? 'Scroll to load more'),
+                ),
+              );
+            }
+            final raw = notifications[index - 1] as Map<String, dynamic>;
             return ListTile(
-              title: Text('${_data?['unreadCount'] ?? 0} unread notifications'),
-            );
-          }
-          if (notifications.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: Text('No notifications yet.')),
-            );
-          }
-          if (index > notifications.length) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: _loadingMore
-                    ? const CircularProgressIndicator()
-                    : Text(_error ?? 'Scroll to load more'),
+              leading: Icon(
+                raw['isRead'] == true
+                    ? Icons.notifications_none
+                    : Icons.notifications_active,
+                color: const Color(0xFF176B4D),
               ),
-            );
-          }
-          final raw = notifications[index - 1] as Map<String, dynamic>;
-          return ListTile(
-            leading: Icon(
-              raw['isRead'] == true
-                  ? Icons.notifications_none
-                  : Icons.notifications_active,
-              color: const Color(0xFF176B4D),
-            ),
-            title: Text(raw['body'] as String),
-            subtitle: Text(raw['createdAt'].toString()),
-            onTap: raw['isRead'] == true
-                ? null
-                : () async {
-                    try {
-                      await widget.api.markNotificationRead(
-                        raw['id'] as String,
-                      );
-                      await _load();
-                    } on CampusApiException catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text(error.message)));
+              title: Text(raw['body'] as String),
+              subtitle: Text(raw['createdAt'].toString()),
+              onTap: raw['isRead'] == true
+                  ? null
+                  : () async {
+                      try {
+                        await widget.api.markNotificationRead(
+                          raw['id'] as String,
+                        );
+                        await _load();
+                      } on CampusApiException catch (error) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(error.message)),
+                          );
+                        }
                       }
-                    }
-                  },
-          );
-        },
+                    },
+            );
+          },
+        ),
       ),
     );
   }

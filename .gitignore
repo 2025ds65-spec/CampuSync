@@ -10,6 +10,11 @@ server/obj/
 .vs/
 .agents/skills/
 
+# Python ML development environment and binary model cache
+ml/.venv/
+ml/**/__pycache__/
+ml/artifacts/*.joblib
+
 # Local-only credentials and environment configuration
 .env
 .env.*

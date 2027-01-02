@@ -7,7 +7,9 @@ internal static class MetadataEndpoints
     public static void MapMetadataEndpoints(this WebApplication app)
     {
         MapLookupEndpoints(app, "departments", "departments");
-        MapLookupEndpoints(app, "complaint-categories", "complaint_categories");
+        // GET /api/v1/complaint-categories is owned by PostEndpoints so it stays aligned
+        // with complaint_routes and BaseComplaintCategories (the ML taxonomy).
+        MapLookupEndpoints(app, "complaint-categories", "complaint_categories", includeGet: false);
         MapLookupEndpoints(app, "society-categories", "society_categories");
 
         app.MapPut("/api/v1/admin/staff/{accountId:guid}/sensitive-access", async (
@@ -208,22 +210,29 @@ internal static class MetadataEndpoints
         });
     }
 
-    private static void MapLookupEndpoints(WebApplication app, string routeSegment, string tableName)
+    private static void MapLookupEndpoints(
+        WebApplication app,
+        string routeSegment,
+        string tableName,
+        bool includeGet = true)
     {
-        app.MapGet($"/api/v1/{routeSegment}", async (
-            NpgsqlDataSource source,
-            CancellationToken cancellationToken) =>
+        if (includeGet)
         {
-            await using var connection = await source.OpenConnectionAsync(cancellationToken);
-            await using var command = new NpgsqlCommand(
-                $"SELECT name FROM {tableName} ORDER BY name ASC",
-                connection);
-            var items = new List<string>();
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-                items.Add(reader.GetString(0));
-            return Results.Ok(new { items });
-        });
+            app.MapGet($"/api/v1/{routeSegment}", async (
+                NpgsqlDataSource source,
+                CancellationToken cancellationToken) =>
+            {
+                await using var connection = await source.OpenConnectionAsync(cancellationToken);
+                await using var command = new NpgsqlCommand(
+                    $"SELECT name FROM {tableName} ORDER BY name ASC",
+                    connection);
+                var items = new List<string>();
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                    items.Add(reader.GetString(0));
+                return Results.Ok(new { items });
+            });
+        }
 
         app.MapPost($"/api/v1/admin/{routeSegment}", async (
             LookupItemRequest request,

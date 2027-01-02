@@ -8,10 +8,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CampusSync.Api.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
     <PackageReference Include="Npgsql" Version="10.0.3" />
     <Content Include="..\database\schema.sql" Link="database\schema.sql" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\scripts\send_email.py" Link="send_email.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\ml\artifacts\category_model.json" Link="ml\category_model.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />

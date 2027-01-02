@@ -1,0 +1,749 @@
+{
+  "model_version": "tfidf-logreg-v1",
+  "dataset_version": "synthetic-v1",
+  "dataset_sha256": "77baaaf8f96e5aedcfb644c7821724e6ba349d3148eb0b57273ed32a536e1aa7",
+  "evaluated_at_note": "Deterministic run on held-out synthetic test split",
+  "is_synthetic": true,
+  "source": "synthetic-jsonl",
+  "random_state": 42,
+  "selected_C": 4.0,
+  "confidence_threshold": 0.1118,
+  "split_counts": {
+    "total": 260,
+    "train": 156,
+    "val": 52,
+    "test": 52,
+    "per_category_total": {
+      "Academics": 20,
+      "Administration": 20,
+      "Campus Facilities": 20,
+      "Examinations": 20,
+      "Fees & Finance": 20,
+      "Food & Dining": 20,
+      "Health & Wellbeing": 20,
+      "Hostel & Accommodation": 20,
+      "IT & Wi-Fi": 20,
+      "Library": 20,
+      "Other": 20,
+      "Safety & Security": 20,
+      "Transport & Parking": 20
+    },
+    "per_category_test": {
+      "Academics": 4,
+      "Administration": 4,
+      "Campus Facilities": 4,
+      "Examinations": 4,
+      "Fees & Finance": 4,
+      "Food & Dining": 4,
+      "Health & Wellbeing": 4,
+      "Hostel & Accommodation": 4,
+      "IT & Wi-Fi": 4,
+      "Library": 4,
+      "Other": 4,
+      "Safety & Security": 4,
+      "Transport & Parking": 4
+    }
+  },
+  "validation_c_sweep": [
+    {
+      "C": 0.5,
+      "val_macro_f1": 0.4502,
+      "val_accuracy": 0.4615
+    },
+    {
+      "C": 1.0,
+      "val_macro_f1": 0.4759,
+      "val_accuracy": 0.4808
+    },
+    {
+      "C": 2.0,
+      "val_macro_f1": 0.4759,
+      "val_accuracy": 0.4808
+    },
+    {
+      "C": 4.0,
+      "val_macro_f1": 0.4787,
+      "val_accuracy": 0.4808
+    },
+    {
+      "C": 8.0,
+      "val_macro_f1": 0.4787,
+      "val_accuracy": 0.4808
+    }
+  ],
+  "validation_threshold_sweep": [
+    {
+      "threshold": 0.15,
+      "val_coverage": 0.2115,
+      "val_selective_accuracy": 0.8182,
+      "accepted_count": 11,
+      "total_val": 52
+    },
+    {
+      "threshold": 0.2,
+      "val_coverage": 0.0192,
+      "val_selective_accuracy": 0.0,
+      "accepted_count": 1,
+      "total_val": 52
+    },
+    {
+      "threshold": 0.25,
+      "val_coverage": 0.0,
+      "val_selective_accuracy": 0.0,
+      "accepted_count": 0,
+      "total_val": 52
+    },
+    {
+      "threshold": 0.3,
+      "val_coverage": 0.0,
+      "val_selective_accuracy": 0.0,
+      "accepted_count": 0,
+      "total_val": 52
+    },
+    {
+      "threshold": 0.35,
+      "val_coverage": 0.0,
+      "val_selective_accuracy": 0.0,
+      "accepted_count": 0,
+      "total_val": 52
+    },
+    {
+      "threshold": 0.4,
+      "val_coverage": 0.0,
+      "val_selective_accuracy": 0.0,
+      "accepted_count": 0,
+      "total_val": 52
+    },
+    {
+      "threshold": 0.1118,
+      "val_coverage": 0.75,
+      "val_selective_accuracy": 0.5641,
+      "accepted_count": 39,
+      "total_val": 52,
+      "selected": true
+    }
+  ],
+  "held_out_test": {
+    "majority_baseline": {
+      "majority_label": "Academics",
+      "accuracy": 0.0769,
+      "macro_f1": 0.011,
+      "weighted_f1": 0.011
+    },
+    "keyword_baseline": {
+      "accuracy": 0.5577,
+      "macro_f1": 0.5307,
+      "weighted_f1": 0.5307,
+      "per_class": {
+        "Academics": {
+          "precision": 0.5714,
+          "recall": 1.0,
+          "f1": 0.7273,
+          "support": 4
+        },
+        "Administration": {
+          "precision": 0.4286,
+          "recall": 0.75,
+          "f1": 0.5455,
+          "support": 4
+        },
+        "Campus Facilities": {
+          "precision": 0.6667,
+          "recall": 0.5,
+          "f1": 0.5714,
+          "support": 4
+        },
+        "Examinations": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571,
+          "support": 4
+        },
+        "Fees & Finance": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 4
+        },
+        "Food & Dining": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6667,
+          "support": 4
+        },
+        "Health & Wellbeing": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6667,
+          "support": 4
+        },
+        "Hostel & Accommodation": {
+          "precision": 1.0,
+          "recall": 0.25,
+          "f1": 0.4,
+          "support": 4
+        },
+        "IT & Wi-Fi": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 4
+        },
+        "Library": {
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1": 0.3333,
+          "support": 4
+        },
+        "Other": {
+          "precision": 0.2353,
+          "recall": 1.0,
+          "f1": 0.381,
+          "support": 4
+        },
+        "Safety & Security": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 4
+        },
+        "Transport & Parking": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4
+        }
+      },
+      "confusion_matrix_labels": [
+        "Academics",
+        "Administration",
+        "Campus Facilities",
+        "Examinations",
+        "Fees & Finance",
+        "Food & Dining",
+        "Health & Wellbeing",
+        "Hostel & Accommodation",
+        "IT & Wi-Fi",
+        "Library",
+        "Other",
+        "Safety & Security",
+        "Transport & Parking"
+      ],
+      "confusion_matrix": [
+        [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4
+        ]
+      ]
+    },
+    "tfidf_logreg": {
+      "accuracy": 0.5577,
+      "macro_f1": 0.5436,
+      "weighted_f1": 0.5436,
+      "per_class": {
+        "Academics": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 4
+        },
+        "Administration": {
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5,
+          "support": 4
+        },
+        "Campus Facilities": {
+          "precision": 0.3333,
+          "recall": 0.5,
+          "f1": 0.4,
+          "support": 4
+        },
+        "Examinations": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 4
+        },
+        "Fees & Finance": {
+          "precision": 0.4444,
+          "recall": 1.0,
+          "f1": 0.6154,
+          "support": 4
+        },
+        "Food & Dining": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6667,
+          "support": 4
+        },
+        "Health & Wellbeing": {
+          "precision": 1.0,
+          "recall": 0.25,
+          "f1": 0.4,
+          "support": 4
+        },
+        "Hostel & Accommodation": {
+          "precision": 0.6,
+          "recall": 0.75,
+          "f1": 0.6667,
+          "support": 4
+        },
+        "IT & Wi-Fi": {
+          "precision": 0.6667,
+          "recall": 0.5,
+          "f1": 0.5714,
+          "support": 4
+        },
+        "Library": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 4
+        },
+        "Other": {
+          "precision": 0.6667,
+          "recall": 0.5,
+          "f1": 0.5714,
+          "support": 4
+        },
+        "Safety & Security": {
+          "precision": 0.3333,
+          "recall": 0.25,
+          "f1": 0.2857,
+          "support": 4
+        },
+        "Transport & Parking": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.8889,
+          "support": 4
+        }
+      },
+      "confusion_matrix_labels": [
+        "Academics",
+        "Administration",
+        "Campus Facilities",
+        "Examinations",
+        "Fees & Finance",
+        "Food & Dining",
+        "Health & Wellbeing",
+        "Hostel & Accommodation",
+        "IT & Wi-Fi",
+        "Library",
+        "Other",
+        "Safety & Security",
+        "Transport & Parking"
+      ],
+      "confusion_matrix": [
+        [
+          3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4
+        ]
+      ]
+    },
+    "tfidf_logreg_at_threshold": {
+      "threshold": 0.1118,
+      "coverage": 0.7692,
+      "accepted_count": 40,
+      "abstained_count": 12,
+      "total_test": 52,
+      "selective_accuracy": 0.6
+    },
+    "ml_with_keyword_fallback": {
+      "accuracy": 0.5769,
+      "macro_f1": 0.559,
+      "weighted_f1": 0.559
+    }
+  },
+  "limitations": [
+    "All training and evaluation examples are clearly synthetic; real student phrasing, slang, typos, and multilingual (e.g., Urdu/Roman Urdu) complaints are not represented.",
+    "TF-IDF + Logistic Regression uses bag-of-ngrams features and cannot perform deep semantic reasoning or reliably interpret sarcasm or negation.",
+    "No sensitive or protected complaints are included; sensitive cases must remain outside ML training, duplicate matching, and broad analytics.",
+    "Held-out accuracy and macro-F1 measure generalization within the synthetic dataset only and are not production performance claims.",
+    "Model predictions are strictly optional suggestions; human students and staff retain full control over category selection, priority, routing, and resolution."
+  ],
+  "generated_at_utc": "2027-01-02T04:47:04.828382+00:00"
+}

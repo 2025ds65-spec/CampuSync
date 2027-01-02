@@ -6,6 +6,9 @@ internal sealed record ComplaintRecommendation(
     string Category,
     double CategoryConfidence,
     string CategoryReason,
+    string CategorySource,
+    string? CategoryModelVersion,
+    IReadOnlyList<string> CategoryEvidence,
     string Priority,
     string PriorityReason);
 
@@ -53,7 +56,10 @@ internal static partial class ComplaintRecommendationService
          "their", "there", "this", "through", "to", "unable", "was", "were", "with", "would",
          "your"];
 
-    public static ComplaintRecommendation Recommend(string title, string body)
+    public static ComplaintRecommendation Recommend(
+        string title,
+        string body,
+        CategoryModelPrediction? modelPrediction = null)
     {
         var text = $"{title} {body}".ToLowerInvariant();
         var tokens = Tokenize(text);
@@ -71,13 +77,24 @@ internal static partial class ComplaintRecommendationService
             .ThenBy(item => item.Category, StringComparer.Ordinal)
             .ToArray();
 
-        var category = scores.Length == 0 ? "Other" : scores[0].Category;
-        var confidence = scores.Length == 0
+        var keywordCategory = scores.Length == 0 ? "Other" : scores[0].Category;
+        var keywordConfidence = scores.Length == 0
             ? 0
             : Math.Round(scores[0].Score / (double)scores.Sum(item => item.Score), 2);
-        var categoryReason = scores.Length == 0
+        var keywordReason = scores.Length == 0
             ? "No category-specific terms were found; review the category manually."
-            : $"Matched terms associated with {category}; check the suggestion before submitting.";
+            : $"Matched terms associated with {keywordCategory}; check the suggestion before submitting.";
+
+        var useModel = modelPrediction is { BelowThreshold: false };
+        var category = useModel ? modelPrediction!.Category : keywordCategory;
+        var confidence = useModel ? modelPrediction!.Confidence : keywordConfidence;
+        var categorySource = useModel ? "tfidf-logistic-regression" : "keyword-fallback";
+        var categoryReason = useModel
+            ? $"The text model suggested {category} ({confidence:P0} confidence). Review or change it before submitting."
+            : modelPrediction is { BelowThreshold: true }
+                ? $"The text model was uncertain, so the existing keyword suggestion is shown. {keywordReason}"
+                : keywordReason;
+        var categoryEvidence = useModel ? modelPrediction!.Evidence : Array.Empty<string>();
 
         var priority = HighPriorityTerms.Any(term => text.Contains(term, StringComparison.Ordinal))
             ? "high"
@@ -91,7 +108,14 @@ internal static partial class ComplaintRecommendationService
             _ => "No explicit urgency or widespread-impact terms were detected."
         };
         return new ComplaintRecommendation(
-            category, confidence, categoryReason, priority, priorityReason);
+            category,
+            confidence,
+            categoryReason,
+            categorySource,
+            useModel ? modelPrediction!.ModelVersion : null,
+            categoryEvidence,
+            priority,
+            priorityReason);
     }
 
     public static double Similarity(string left, string right)

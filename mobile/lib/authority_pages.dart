@@ -945,104 +945,107 @@ class _AuthorityNotificationsPageState
         hasMore || _loadingMore || (_error != null && items.isNotEmpty);
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.builder(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount:
-            1 + (items.isEmpty ? 1 : items.length) + (showFooter ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                '${_data!['unreadCount']} unread notifications',
-                style: Theme.of(context).textTheme.titleMedium,
+      child: Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: ListView.builder(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          itemCount:
+              1 + (items.isEmpty ? 1 : items.length) + (showFooter ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  '${_data!['unreadCount']} unread notifications',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              );
+            }
+            if (items.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('No authority notifications yet.')),
+              );
+            }
+            if (index > items.length) {
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: _loadingMore
+                      ? const CircularProgressIndicator()
+                      : Text(_error ?? 'Scroll to load more'),
+                ),
+              );
+            }
+            final item = items[index - 1] as Map<String, dynamic>;
+            final type = item['type'] as String;
+            return ListTile(
+              leading: Icon(
+                type == 'escalation'
+                    ? Icons.trending_up
+                    : type == 'student_reply'
+                    ? Icons.chat_bubble_outline
+                    : Icons.assignment_outlined,
+                color: item['isRead'] == true
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : campusGreen,
               ),
-            );
-          }
-          if (items.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: Text('No authority notifications yet.')),
-            );
-          }
-          if (index > items.length) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: _loadingMore
-                    ? const CircularProgressIndicator()
-                    : Text(_error ?? 'Scroll to load more'),
+              title: Text(item['title'] as String),
+              subtitle: Text(
+                '${switch (type) {
+                  'new_complaint' => 'New assignment',
+                  'tagged_complaint' => 'Tagged for review',
+                  'complaint_reopened' => 'Complaint reopened',
+                  'tagged_reopened' => 'Tagged complaint reopened',
+                  'student_reply' => 'Student reply',
+                  'escalation' => 'Escalation',
+                  _ => adminCapitalize(type),
+                }} · ${item['status']} · ${item['createdAt']}',
               ),
-            );
-          }
-          final item = items[index - 1] as Map<String, dynamic>;
-          final type = item['type'] as String;
-          return ListTile(
-            leading: Icon(
-              type == 'escalation'
-                  ? Icons.trending_up
-                  : type == 'student_reply'
-                  ? Icons.chat_bubble_outline
-                  : Icons.assignment_outlined,
-              color: item['isRead'] == true
-                  ? Theme.of(context).colorScheme.onSurfaceVariant
-                  : campusGreen,
-            ),
-            title: Text(item['title'] as String),
-            subtitle: Text(
-              '${switch (type) {
-                'new_complaint' => 'New assignment',
-                'tagged_complaint' => 'Tagged for review',
-                'complaint_reopened' => 'Complaint reopened',
-                'tagged_reopened' => 'Tagged complaint reopened',
-                'student_reply' => 'Student reply',
-                'escalation' => 'Escalation',
-                _ => adminCapitalize(type),
-              }} · ${item['status']} · ${item['createdAt']}',
-            ),
-            onTap: () async {
-              try {
-                if (item['isRead'] != true) {
-                  await widget.api.markAuthorityNotificationRead(
-                    item['id'] as String,
-                  );
-                  await _load();
-                }
-                final status = item['status'] as String?;
-                if (context.mounted &&
-                    [
-                      'posted',
-                      'working',
-                      'awaiting_student',
-                      'resolved',
-                    ].contains(status)) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => Scaffold(
-                        appBar: AppBar(
-                          title: Text(
-                            '${_authorityStatusLabel(status!)} complaints',
+              onTap: () async {
+                try {
+                  if (item['isRead'] != true) {
+                    await widget.api.markAuthorityNotificationRead(
+                      item['id'] as String,
+                    );
+                    await _load();
+                  }
+                  final status = item['status'] as String?;
+                  if (context.mounted &&
+                      [
+                        'posted',
+                        'working',
+                        'awaiting_student',
+                        'resolved',
+                      ].contains(status)) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(
+                            title: Text(
+                              '${_authorityStatusLabel(status!)} complaints',
+                            ),
+                          ),
+                          body: AuthorityComplaintsPage(
+                            api: widget.api,
+                            initialStatus: status,
+                            initialQueue: 'assigned',
                           ),
                         ),
-                        body: AuthorityComplaintsPage(
-                          api: widget.api,
-                          initialStatus: status,
-                          initialQueue: 'assigned',
-                        ),
                       ),
-                    ),
-                  );
+                    );
+                  }
+                } on CampusApiException catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(error.message)));
+                  }
                 }
-              } on CampusApiException catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(error.message)));
-                }
-              }
-            },
-          );
-        },
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -1059,6 +1062,9 @@ class ExecutiveDashboardPage extends StatefulWidget {
 
 class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
   List<Map<String, dynamic>>? _rows;
+  List<Map<String, dynamic>>? _trends;
+  int _trendWindowDays = 35;
+  int _minimumCohortSize = 5;
   String? _error;
 
   @override
@@ -1069,10 +1075,26 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
 
   Future<void> _load() async {
     try {
-      final rows = await widget.api.executiveDashboard();
+      final results = await Future.wait([
+        widget.api.executiveDashboard(),
+        widget.api.complaintTrends(),
+      ]);
+      final rows = results[0] as List<Map<String, dynamic>>;
+      final trendPayload = results[1] as Map<String, dynamic>;
+      final trends = (trendPayload['trends'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
       if (mounted) {
         setState(() {
           _rows = rows;
+          _trends = trends;
+          _trendWindowDays =
+              (trendPayload['windowDays'] as num?)?.toInt() ??
+              (trends.isNotEmpty
+                  ? (trends.first['windowDays'] as num?)?.toInt() ?? 35
+                  : 35);
+          _minimumCohortSize =
+              (trendPayload['minimumCohortSize'] as num?)?.toInt() ?? 5;
           _error = null;
         });
       }
@@ -1087,7 +1109,10 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
       return AdminErrorPanel(message: _error!, onRetry: _load);
     }
     final rows = _rows;
-    if (rows == null) return const Center(child: CircularProgressIndicator());
+    final trends = _trends;
+    if (rows == null || trends == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -1098,6 +1123,33 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
             padding: EdgeInsets.all(8),
             child: Text(
               'Response time and resolution metrics for lower-level authorities.',
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 16, 8, 4),
+            child: Text(
+              'Issue trends',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              'Public, non-sensitive complaint groups over the last $_trendWindowDays days. '
+              'Categories with fewer than $_minimumCohortSize groups are hidden.',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          if (trends.isEmpty)
+            const AdminEmptyCard(
+              'No category has enough data for trend reporting yet.',
+            ),
+          for (final trend in trends) IssueTrendCard(trend: trend),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 18, 8, 4),
+            child: Text(
+              'Authority performance',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
           if (rows.isEmpty)
@@ -1120,6 +1172,51 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class IssueTrendCard extends StatelessWidget {
+  const IssueTrendCard({required this.trend, super.key});
+
+  final Map<String, dynamic> trend;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = trend['category']?.toString() ?? 'Unknown';
+    final direction = (trend['trend']?.toString() ?? 'steady').toUpperCase();
+    final last7Days = trend['last7Days'] ?? 0;
+    final previous28Days = trend['previous28Days'] ?? 0;
+    final openIssues = trend['openIssues'] ?? 0;
+    final resolved = trend['resolvedLast35Days'];
+    final avgResolution = trend['averageResolutionHours'];
+    final changeNum = trend['weeklyChange'] as num? ?? 0;
+    final changeText = '${changeNum > 0 ? '+' : ''}$changeNum / week';
+    final resolutionLine = avgResolution == null
+        ? (resolved == null ? '' : '\n$resolved resolved in window')
+        : '\n${resolved ?? 0} resolved · avg $avgResolution h to resolve';
+
+    return Card(
+      child: ListTile(
+        title: Text(category),
+        subtitle: Text(
+          '$last7Days groups in 7 days · '
+          '$previous28Days in the previous 28 days · '
+          '$openIssues open$resolutionLine',
+        ),
+        isThreeLine: true,
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              direction,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            Text(changeText),
+          ],
+        ),
       ),
     );
   }

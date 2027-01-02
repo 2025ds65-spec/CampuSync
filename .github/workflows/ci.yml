@@ -18,6 +18,9 @@ jobs:
       - name: Analyze
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
+      - name: Test
+        working-directory: mobile
+        run: flutter test
 
   api:
     runs-on: windows-latest
@@ -27,9 +30,27 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Restore
-        run: dotnet restore server/CampusSync.Api.csproj
-      - name: Build
+        run: dotnet restore server.Tests/CampusSync.Api.Tests.csproj
+      - name: Build API
         run: dotnet build server/CampusSync.Api.csproj --no-restore
+      - name: Test API services
+        run: dotnet test server.Tests/CampusSync.Api.Tests.csproj --no-restore
+
+  ml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ML dependencies
+        run: pip install -r ml/requirements.txt
+      - name: Run ML unit tests
+        working-directory: ml
+        run: python -m unittest discover -s tests -v
+      - name: Verify duplicate evaluation
+        working-directory: ml
+        run: python -m campussync_ml.duplicates
 
   database:
     runs-on: ubuntu-latest
@@ -53,5 +74,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Apply schema
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema.sql
+        env:
+          DATABASE_URL: postgresql://campussync:campussync@localhost:5432/campussync_test
+      - name: Verify idempotent dev synthetic ML seed
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/seeds/dev_synthetic_ml_examples.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/seeds/dev_synthetic_ml_examples.sql
+          test "$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM ml_training_examples WHERE is_synthetic AND NOT is_sensitive;")" = "260"
+          test "$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM posts;")" = "0"
         env:
           DATABASE_URL: postgresql://campussync:campussync@localhost:5432/campussync_test

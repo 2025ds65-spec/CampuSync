@@ -138,6 +138,7 @@ catch (NpgsqlException exception)
 
 var dataSource = NpgsqlDataSource.Create(connectionString);
 builder.Services.AddSingleton(dataSource);
+builder.Services.AddSingleton<ComplaintCategoryModelService>();
 builder.Services.AddSingleton<PythonEmailSender>();
 builder.Services.AddSingleton(new EmailQueue(emailConfigured));
 builder.Services.AddHostedService<EmailDeliveryService>();

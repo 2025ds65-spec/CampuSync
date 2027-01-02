@@ -13,15 +13,13 @@ It supports student, authority, and administrator workflows.
 
 ## Start the API
 
-The local PowerShell launcher prompts for local PostgreSQL credentials unless
-you use .NET User Secrets. On startup, CampusSync applies
-`database/schema.sql`. Configure the database connection in .NET User Secrets
-or pass it through `ConnectionStrings__CampusSync`; the API uses that
-configuration in both Development and Production. Development can run without
-SMTP, but signup verification and password-reset emails remain unavailable
-until SMTP is configured. Production requires SMTP. If you have configured
-.NET User Secrets, run `.\scripts\run-local.ps1 -UseUserSecrets` to use them
-without prompts.
+The local PowerShell launcher automatically uses a saved
+`ConnectionStrings:CampusSync` .NET User Secret or the
+`ConnectionStrings__CampusSync` environment variable. It prompts for local
+PostgreSQL credentials only when neither is configured. On startup,
+CampusSync applies `database/schema.sql`. Development can run without SMTP,
+but signup verification and password-reset emails remain unavailable until
+SMTP is configured. Production requires SMTP.
 
 ### Run on an Android phone
 
@@ -237,11 +235,18 @@ hosting provider's environment variables or secret settings.
   posts and feed priority is decided by the API. Students can search people and
   public complaints, follow accounts, save posts, report posts, comment,
   rate issue severity, and rate authority handling after resolution.
-- Complaint drafting offers explainable keyword-based category and priority
-  suggestions, plus candidate duplicates based on token overlap; users retain
-  control over the category and priority. Hot Topics ranking uses severity
-  votes, distinct complaint submitters in a merge group, and comments from the
-  previous seven days, with the score formula exposed in each result.
+- Complaint drafting offers optional, editable category suggestions from a
+  reproducible synthetic TF-IDF + Logistic Regression model (`tfidf-logreg-v1`,
+  exported to `ml/artifacts/category_model.json` and executed in-process by
+  the ASP.NET API) with confidence threshold fallback to the existing keyword
+  rules, explainable top-term clues, and TF-IDF cosine duplicate candidates
+  over visible, public, non-sensitive complaints. Users always retain control
+  over the submitted category, priority, and grouping. Hot Topics ranking
+  exposes its score formula plus a trailing 7-day vs prior 28-day category
+  trend signal, and the executive dashboard surfaces aggregate issue trends
+  (with cohort suppression below 5 complaint groups). See
+  [docs/DATA_SCIENCE_REPORT.md](docs/DATA_SCIENCE_REPORT.md) for dataset
+  boundaries, evaluation metrics, refresh commands, and limitations.
 - Authorities can change complaint category and priority. Status, category,
   priority, assignment, and escalation activity is available in complaint history.
 - Media uploads accept supported image/video formats up to 100 MB and are
@@ -258,9 +263,14 @@ hosting provider's environment variables or secret settings.
   and appear in the in-app feed when the client refreshes.
 - Complaint escalation checks run every 15 minutes and count weekdays; public
   holidays are not excluded because no university calendar is configured.
-  Therefore, "working day" currently means Monday through Friday. ML/semantic
-  matching is deferred; current complaint suggestions are deterministic
-  keyword/token logic, and any future ML service should be implemented in Python.
+  Therefore, "working day" currently means Monday through Friday.
+- The `ml/` package (`campussync_ml`) trains exclusively on clearly synthetic,
+  non-sensitive examples (`ml/data/synthetic_complaints.jsonl` and
+  `ml/data/synthetic_duplicates.jsonl`). Real student complaints are never used
+  for training by default, sensitive reports are excluded from ML/duplicates/broad
+  analytics, and dev-only synthetic examples are exported only to the isolated
+  `ml_training_examples` table via `database/seeds/dev_synthetic_ml_examples.sql`
+  (never into `posts` or user feeds).
 
 ## Local development and data
 
@@ -270,7 +280,16 @@ configuration differs. The API applies the checked-in schema at startup.
 
 This project has not been configured with an external media store or a
 production email provider. Local media files and PostgreSQL backups must be
-managed by the operator. Run `flutter analyze`, `flutter test`,
-`python -m unittest discover -s scripts -p "test_*.py"`, and
-`dotnet build server/CampusSync.Api.csproj` before making a release. Database
-integration requires a reachable PostgreSQL instance and valid credentials.
+managed by the operator. Run `flutter analyze`, `flutter test`, `dotnet build server/CampusSync.Api.csproj`,
+`dotnet test server.Tests/CampusSync.Api.Tests.csproj`, and
+`ml\.venv\Scripts\python.exe -m unittest discover -s ml/tests -v` before making a
+release. To reproduce ML artifacts and the dev-only SQL seed:
+
+```powershell
+Set-Location ml
+.\.venv\Scripts\python.exe -m campussync_ml.train
+.\.venv\Scripts\python.exe -m campussync_ml.duplicates --out artifacts\duplicate_evaluation_report.json
+.\.venv\Scripts\python.exe -m campussync_ml.export_seed_sql
+```
+
+Database integration requires a reachable PostgreSQL instance and valid credentials.

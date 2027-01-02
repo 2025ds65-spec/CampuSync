@@ -114,6 +114,7 @@ internal static class ComplaintGuidanceEndpoints
             ComplaintRecommendationRequest request,
             HttpContext context,
             NpgsqlDataSource source,
+            ComplaintCategoryModelService categoryModel,
             CancellationToken cancellationToken) =>
         {
             var user = context.User();
@@ -125,7 +126,10 @@ internal static class ComplaintGuidanceEndpoints
             if (title.Length < 3 || body.Length < 10 || title.Length > 500 || body.Length > 10000)
                 return Results.BadRequest(new { error = "Enter a title and at least 10 characters of description." });
 
-            var suggestion = ComplaintRecommendationService.Recommend(title, body);
+            var suggestion = ComplaintRecommendationService.Recommend(
+                title,
+                body,
+                categoryModel.Predict(title, body));
             await using var connection = await source.OpenConnectionAsync(cancellationToken);
             await using var command = new NpgsqlCommand(
                 """
@@ -133,6 +137,10 @@ internal static class ComplaintGuidanceEndpoints
                   FROM posts p
                  WHERE p.post_type = 'complaint'
                    AND p.status <> 'resolved'
+                   AND p.visibility = 'public'
+                   AND NOT p.is_sensitive
+                   AND NOT p.is_removed
+                   AND NOT p.is_deleted_by_author
                    AND campussync_can_view_post(@viewer, @role, p.id)
                  ORDER BY p.created_at DESC
                  LIMIT 100
@@ -141,42 +149,38 @@ internal static class ComplaintGuidanceEndpoints
             command.Parameters.AddWithValue("viewer", user.Id);
             command.Parameters.AddWithValue("role", user.Role);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            var similar = new List<(Guid Id, string Title, string Category, string Status, double Score)>();
-            var submittedText = $"{title} {body}";
+            var visibleCandidates = new List<(Guid Id, string Title, string Category, string Status, string Body)>();
             while (await reader.ReadAsync(cancellationToken))
             {
-                var score = ComplaintRecommendationService.Similarity(
-                    submittedText,
-                    $"{reader.GetString(1)} {reader.GetString(4)}");
-                if (score >= 0.25)
-                {
-                    similar.Add((
-                        reader.GetGuid(0),
-                        reader.GetString(1),
-                        reader.GetString(2),
-                        reader.GetString(3),
-                        score));
-                }
+                visibleCandidates.Add((
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4)));
             }
+            var similar = DuplicateCandidateService.Rank(
+                $"{title} {body}", visibleCandidates);
 
             return Results.Ok(new
             {
                 category = suggestion.Category,
                 categoryConfidence = suggestion.CategoryConfidence,
                 categoryReason = suggestion.CategoryReason,
+                categorySource = suggestion.CategorySource,
+                categoryModelVersion = suggestion.CategoryModelVersion,
+                categoryEvidence = suggestion.CategoryEvidence,
                 priority = suggestion.Priority,
                 priorityReason = suggestion.PriorityReason,
-                similarComplaints = similar
-                    .OrderByDescending(item => item.Score)
-                    .Take(3)
-                    .Select(item => new
-                    {
-                        id = item.Id,
-                        title = item.Title,
-                        category = item.Category,
-                        status = item.Status,
-                        similarity = item.Score
-                    })
+                similarComplaints = similar.Select(item => new
+                {
+                    id = item.Id,
+                    title = item.Title,
+                    category = item.Category,
+                    status = item.Status,
+                    similarity = item.Similarity,
+                    matchedTerms = item.MatchedTerms
+                })
             });
         });
 

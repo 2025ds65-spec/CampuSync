@@ -234,7 +234,9 @@ internal static class AuthorityAdminEndpoints
                            + recent_comments.total::double precision * 0.5
                            + affected.total::double precision * 2 AS hot_score,
                        affected.total AS affected_users,
-                       recent_comments.total AS recent_comments
+                       recent_comments.total AS recent_comments,
+                       category_trend.last_7_days,
+                       category_trend.previous_28_days
                   FROM posts p
                   LEFT JOIN LATERAL (
                       SELECT count(*)::int AS total FROM post_interactions i
@@ -261,9 +263,32 @@ internal static class AuthorityAdminEndpoints
                         JOIN posts member ON member.id = gm.post_id
                        WHERE gm.group_id = p.merged_group_id
                   ) affected ON TRUE
+                  LEFT JOIN LATERAL (
+                      SELECT count(*) FILTER
+                                 (WHERE issue.first_created_at >= NOW() - INTERVAL '7 days')::int
+                                 AS last_7_days,
+                             count(*) FILTER
+                                 (WHERE issue.first_created_at < NOW() - INTERVAL '7 days')::int
+                                 AS previous_28_days
+                        FROM (
+                            SELECT COALESCE(t.merged_group_id, t.id) AS issue_id,
+                                   min(t.created_at) AS first_created_at
+                              FROM posts t
+                             WHERE t.post_type = 'complaint'
+                               AND btrim(t.category) = btrim(p.category)
+                               AND t.visibility = 'public'
+                               AND NOT t.is_sensitive
+                               AND NOT t.is_removed
+                               AND NOT t.is_deleted_by_author
+                             GROUP BY COALESCE(t.merged_group_id, t.id)
+                            HAVING min(t.created_at) >= NOW() - INTERVAL '35 days'
+                        ) issue
+                  ) category_trend ON TRUE
                  WHERE p.post_type = 'complaint' AND p.visibility = 'public'
                    AND NOT p.is_sensitive
-                   AND NOT p.is_removed AND p.status <> 'resolved'
+                   AND NOT p.is_removed
+                   AND NOT p.is_deleted_by_author
+                   AND p.status <> 'resolved'
                    AND (p.merged_group_id IS NULL OR EXISTS (
                        SELECT 1 FROM complaint_groups cg
                         WHERE cg.id = p.merged_group_id AND cg.canonical_post_id = p.id
@@ -308,6 +333,10 @@ internal static class AuthorityAdminEndpoints
                     hotScore = reader.GetDouble(17),
                     affectedUsers = reader.GetInt32(18),
                     recentComments = reader.GetInt32(19),
+                    categoryTrend7Days = reader.GetInt32(20),
+                    categoryTrendPrevious28Days = reader.GetInt32(21),
+                    categoryTrendWeeklyChange = Math.Round(
+                        reader.GetInt32(20) - reader.GetInt32(21) / 4.0, 2),
                     rankingFormula = "severity × 3 + affected users × 2 + comments in last 7 days × 0.5",
                     mediaIds = Array.Empty<string>(),
                     mediaTypes = Array.Empty<string>(),
@@ -409,6 +438,121 @@ internal static class AuthorityAdminEndpoints
                 });
             }
             return Results.Ok(rows);
+        });
+
+        app.MapGet("/api/v1/authority/analytics/trends", async (
+            HttpContext context,
+            NpgsqlDataSource source,
+            CancellationToken cancellationToken) =>
+        {
+            var user = context.User();
+            if (user is null) return Results.Unauthorized();
+            if (user.Role is not ("admin" or "authority")) return ApiResults.Forbidden();
+
+            await using var connection = await source.OpenConnectionAsync(cancellationToken);
+            if (user.Role != "admin")
+            {
+                await using var permissionCheck = new NpgsqlCommand(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1 FROM authority_permission_grants
+                         WHERE account_id = @viewer
+                           AND permission_key = 'analytics.view_branch'
+                           AND scope_type IN ('branch', 'global')
+                    )
+                    """,
+                    connection);
+                permissionCheck.Parameters.AddWithValue("viewer", user.Id);
+                if (!(bool)(await permissionCheck.ExecuteScalarAsync(cancellationToken) ?? false))
+                    return ApiResults.Forbidden();
+            }
+
+            await using var command = new NpgsqlCommand(
+                """
+                WITH eligible AS (
+                    SELECT p.id, COALESCE(p.merged_group_id, p.id) AS issue_id,
+                           NULLIF(btrim(p.category), '') AS category,
+                           p.status, p.created_at, p.resolved_at
+                      FROM posts p
+                     WHERE p.post_type = 'complaint'
+                       AND p.visibility = 'public'
+                       AND NOT p.is_sensitive
+                       AND NOT p.is_removed
+                       AND NOT p.is_deleted_by_author
+                       AND NULLIF(btrim(p.category), '') IS NOT NULL
+                       AND campussync_can_view_post(@viewer, @role, p.id)
+                       AND (@role = 'admin'
+                            OR campussync_authority_grant_matches(
+                                @viewer, 'complaint.view_branch', p.id
+                            )
+                            OR campussync_authority_grant_matches(
+                                @viewer, 'complaint.view_department', p.id
+                            ))
+                ),
+                issues AS (
+                    SELECT issue_id,
+                           (array_agg(category ORDER BY created_at ASC))[1] AS category,
+                           min(created_at) AS first_created_at,
+                           bool_or(status <> 'resolved') AS is_open,
+                           max(resolved_at) AS resolved_at
+                      FROM eligible
+                     GROUP BY issue_id
+                    HAVING min(created_at) >= NOW() - INTERVAL '35 days'
+                )
+                SELECT category,
+                       count(*) FILTER
+                           (WHERE first_created_at >= NOW() - INTERVAL '7 days')::int AS last_7_days,
+                       count(*) FILTER
+                           (WHERE first_created_at < NOW() - INTERVAL '7 days')::int AS previous_28_days,
+                       count(*) FILTER (WHERE is_open)::int AS open_issues,
+                       count(*) FILTER
+                           (WHERE NOT is_open AND resolved_at IS NOT NULL)::int AS resolved_35_days,
+                       avg(extract(epoch FROM (resolved_at - first_created_at)) / 3600)
+                           FILTER (WHERE NOT is_open AND resolved_at IS NOT NULL AND resolved_at >= first_created_at)
+                           AS average_resolution_hours,
+                       count(*)::int AS sample_size
+                  FROM issues
+                 GROUP BY category
+                HAVING count(*) >= 5
+                 ORDER BY last_7_days DESC, category
+                """,
+                connection);
+            command.Parameters.AddWithValue("viewer", user.Id);
+            command.Parameters.AddWithValue("role", user.Role);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var trends = new List<object>();
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var current = reader.GetInt32(1);
+                var previous = reader.GetInt32(2);
+                var priorWeeklyAverage = previous / 4.0;
+                trends.Add(new
+                {
+                    category = reader.GetString(0),
+                    last7Days = current,
+                    previous28Days = previous,
+                    previousWeeklyAverage = Math.Round(priorWeeklyAverage, 2),
+                    weeklyChange = Math.Round(current - priorWeeklyAverage, 2),
+                    trend = priorWeeklyAverage == 0
+                        ? current > 0 ? "new" : "steady"
+                        : current > priorWeeklyAverage * 1.25 ? "rising"
+                        : current < priorWeeklyAverage * 0.75 ? "falling" : "steady",
+                    openIssues = reader.GetInt32(3),
+                    resolvedLast35Days = reader.GetInt32(4),
+                    averageResolutionHours = reader.IsDBNull(5) ? (double?)null :
+                        Math.Round((double)reader.GetDecimal(5), 2),
+                    sampleSize = reader.GetInt32(6),
+                    windowDays = 35
+                });
+            }
+            return Results.Ok(new
+            {
+                generatedAtUtc = DateTimeOffset.UtcNow,
+                windowDays = 35,
+                minimumCohortSize = 5,
+                source = "public, non-sensitive complaints; duplicate groups counted once",
+                trends
+            });
         });
 
         app.MapGet("/api/v1/admin/complaint-reports/monthly", async (

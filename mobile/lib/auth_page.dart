@@ -261,13 +261,18 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> _signInWithPassword() async {
+    final email = _email.text.trim();
+    if (email.isEmpty || _password.text.isEmpty) {
+      setState(() => _error = 'Enter your email and password.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final result = await widget.api.loginWithPassword(
-        _email.text.trim(),
+        email,
         _password.text,
       );
       await widget.api.storeTokens(
@@ -528,6 +533,7 @@ class _AuthPageState extends State<AuthPage> {
                                         decoration: const InputDecoration(
                                           labelText: 'Public display name',
                                           helperText: 'Your registration number is never shown on your profile.',
+                                          helperMaxLines: 2,
                                         ),
                                       ),
                                       const SizedBox(height: 12),

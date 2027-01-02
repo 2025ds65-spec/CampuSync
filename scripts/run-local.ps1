@@ -33,11 +33,38 @@ function Escape-ConnectionStringValue {
     return $Value.Replace("'", "''")
 }
 
+function Test-SavedCampusSyncConnectionString {
+    if ([string]::IsNullOrWhiteSpace($env:APPDATA)) {
+        return $false
+    }
+
+    $secretFile = Join-Path $env:APPDATA (
+        'Microsoft\UserSecrets\CampusSync.Api-LocalDevelopment\secrets.json'
+    )
+    if (-not (Test-Path -LiteralPath $secretFile)) {
+        return $false
+    }
+
+    try {
+        $secrets = Get-Content -LiteralPath $secretFile -Raw | ConvertFrom-Json
+        $connectionString = $secrets.'ConnectionStrings:CampusSync'
+        if ([string]::IsNullOrWhiteSpace([string]$connectionString) -and
+            $null -ne $secrets.ConnectionStrings) {
+            $connectionString = $secrets.ConnectionStrings.CampusSync
+        }
+        return -not [string]::IsNullOrWhiteSpace([string]$connectionString)
+    }
+    catch {
+        return $false
+    }
+}
+
 try {
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
 
     if ([string]::IsNullOrWhiteSpace($env:ConnectionStrings__CampusSync) -and
-        -not $UseUserSecrets) {
+        -not $UseUserSecrets -and
+        -not (Test-SavedCampusSyncConnectionString)) {
         $databaseUser = Read-Host 'PostgreSQL username [postgres]'
         if ([string]::IsNullOrWhiteSpace($databaseUser)) {
             $databaseUser = 'postgres'

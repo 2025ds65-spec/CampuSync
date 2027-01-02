@@ -804,6 +804,9 @@ class CampusApiClient {
   Future<List<Map<String, dynamic>>> executiveDashboard() async =>
       _list(await _request('GET', '/api/v1/authority/executive-dashboard'));
 
+  Future<Map<String, dynamic>> complaintTrends() =>
+      _mapRequest('GET', '/api/v1/authority/analytics/trends');
+
   Future<Map<String, dynamic>> adminDashboard() =>
       _mapRequest('GET', '/api/v1/admin/dashboard');
 

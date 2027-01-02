@@ -1,0 +1,33 @@
+{
+  "dataset_path": "synthetic_duplicates.jsonl",
+  "is_synthetic": true,
+  "corpus_size": 36,
+  "query_count": 24,
+  "jaccard_baseline_threshold": 0.25,
+  "tfidf_cosine_threshold": 0.14,
+  "jaccard_baseline": {
+    "queries_with_duplicates": 20,
+    "negative_queries": 4,
+    "precision_at_1": 1.0,
+    "precision_at_3": 0.3333,
+    "recall_at_3": 1.0,
+    "mrr_at_3": 1.0,
+    "negative_false_positive_queries": 0,
+    "negative_false_positive_rate": 0.0
+  },
+  "tfidf_cosine": {
+    "queries_with_duplicates": 20,
+    "negative_queries": 4,
+    "precision_at_1": 1.0,
+    "precision_at_3": 0.3333,
+    "recall_at_3": 1.0,
+    "mrr_at_3": 1.0,
+    "negative_false_positive_queries": 0,
+    "negative_false_positive_rate": 0.0
+  },
+  "limitations": [
+    "Evaluation uses a small synthetic duplicate set and is NOT production evidence.",
+    "TF-IDF cosine similarity improves weighting of rare terms and bigrams but still misses pure synonyms without shared terms (unlike dense embeddings).",
+    "Candidates are suggestions only; automatic merging is strictly prohibited."
+  ]
+}

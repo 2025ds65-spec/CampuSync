@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "campussync-ml"
+version = "0.1.0"
+description = "Reproducible synthetic-data complaint categorization and duplicate-candidate evaluation package for CampuSync."
+requires-python = ">=3.11"
+dependencies = [
+    "scikit-learn>=1.5,<1.8",
+    "numpy>=2.0,<3.0",
+    "scipy>=1.13,<2.0",
+    "joblib>=1.4,<2.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["campussync_ml*"]

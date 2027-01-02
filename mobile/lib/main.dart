@@ -700,7 +700,9 @@ class _CampusShellState extends State<CampusShell> {
               ),
             ),
             const SizedBox(width: 11),
-            Text(_title),
+            Expanded(
+              child: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
         actions: [
@@ -769,6 +771,9 @@ class _CampusShellState extends State<CampusShell> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(25),
               child: NavigationBar(
+                labelBehavior: _destinations.length >= 5
+                    ? NavigationDestinationLabelBehavior.onlyShowSelected
+                    : NavigationDestinationLabelBehavior.alwaysShow,
                 selectedIndex: _index,
                 onDestinationSelected: (index) {
                   if (_role == 'student' && index == 2) {
